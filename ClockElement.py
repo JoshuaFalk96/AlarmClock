@@ -1,7 +1,7 @@
 import qtawesome as qta
 from PySide6.QtCore import Qt, QDateTime, QTimeZone, QTime, QDate, QObject
 from PySide6.QtWidgets import QWidget, QGridLayout, QHBoxLayout, QToolButton, QMenu, QWidgetAction, QPushButton, \
-    QDateTimeEdit, QVBoxLayout, QLabel, QComboBox, QStackedWidget, QLCDNumber
+    QDateTimeEdit, QVBoxLayout, QLabel, QComboBox, QStackedWidget, QLCDNumber, QFrame
 
 colors = [
     'red',
@@ -78,7 +78,7 @@ class TimezoneEditAction(EditAction):
         return self._timezones_combo_box.currentData()
 
 
-class ClockElement(QWidget):
+class ClockElement(QFrame):
     def __init__(self, is_analog: bool = True, is_am_pm: bool = False, is_alarm_set: bool = False,
                  alarm_time: QTime = QTime.currentTime(),
                  timezone: QTimeZone = QTimeZone.systemTimeZone(), *args, **kwargs):
@@ -89,6 +89,8 @@ class ClockElement(QWidget):
         self._is_alarm_set = is_alarm_set  # default false
         self._alarm_time = alarm_time  # default local time at creation
         self._timezone = timezone  # default local timezone of machine
+
+        self.setFrameStyle(self.Shape.StyledPanel)
 
         # TODO actual clock GUI
         clock_container = QWidget()
