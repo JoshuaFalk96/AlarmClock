@@ -1,10 +1,7 @@
-from random import choice
-
 import qtawesome as qta
 from PySide6.QtCore import Qt, QDateTime, QTimeZone, QTime, QDate, QObject
-from PySide6.QtGui import QPalette, QColor
 from PySide6.QtWidgets import QWidget, QGridLayout, QHBoxLayout, QToolButton, QMenu, QWidgetAction, QPushButton, \
-    QDateTimeEdit, QVBoxLayout, QLabel, QComboBox, QStackedWidget
+    QDateTimeEdit, QVBoxLayout, QLabel, QComboBox, QStackedWidget, QLCDNumber
 
 colors = [
     'red',
@@ -110,22 +107,19 @@ class ClockElement(QWidget):
         self._analog_alarm_widget = QLabel('--:--')
         analog_clock_layout.addWidget(self._analog_alarm_widget)
 
-
         # create widget for digital clock
         digital_clock_widget = QWidget()
         digital_clock_layout = QVBoxLayout(digital_clock_widget)
-        # add placeholder title
-        digital_clock_layout.addWidget(QLabel('digital clock'))
         # display current time
-        digital_clock_layout.addWidget(QLabel('current time'))
+        self._digital_time_widget = QLCDNumber(6)
+        digital_clock_layout.addWidget(self._digital_time_widget)
         # display alarm time
-        self._digital_alarm_widget = QLabel('--:--')
+        self._digital_alarm_widget = QLCDNumber(6)
         digital_clock_layout.addWidget(self._digital_alarm_widget)
-        # add placeholder for am/pm
-        self._digital_format_label = QLabel('am/pm' if self._is_am_pm else '24h')
-        digital_clock_layout.addWidget(self._digital_format_label)
         # stacked widget to show exclusively analog or digital clock
         self._clock_representation_widget = QStackedWidget()
+        self._clock_representation_widget.currentChanged.connect(self._update_analog_clock)
+        self._clock_representation_widget.currentChanged.connect(self._update_digital_clock)
         # add analog clock at index 0
         self._clock_representation_widget.addWidget(analog_clock_widget)
         # add digital clock at index 1
@@ -176,7 +170,6 @@ class ClockElement(QWidget):
         top_layout.addWidget(clock_container, 0, 0)
         top_layout.addWidget(button_container, 0, 0, alignment=Qt.AlignmentFlag.AlignTop)
 
-
     def _rebuild_edit_menu(self):
         # clear the edit menu
         self._edit_menu.clear()
@@ -219,6 +212,19 @@ class ClockElement(QWidget):
             # if alarm is off display option to turn alarm on
             self._edit_menu.addAction('turn on alarm', self._set_alarm_on)
 
+    def _update_digital_clock(self):
+        if self._is_am_pm:
+            current_time_string = QDateTime.currentDateTime(self._timezone).toString("hh:mmA")[:-1]
+            alarm_time_string = self._alarm_time.toString("hh:mmA")[:-1]
+        else:
+            current_time_string = QDateTime.currentDateTime(self._timezone).toString("HH:mm")
+            alarm_time_string = self._alarm_time.toString("HH:mm")
+        self._digital_time_widget.display(current_time_string)
+        self._digital_alarm_widget.display(alarm_time_string if self._is_alarm_set else '--:--')
+
+    def _update_analog_clock(self):
+        pass
+
     def _set_digital(self):
         self._is_analog = False
         # digital clock representation is at index 1
@@ -235,38 +241,41 @@ class ClockElement(QWidget):
 
     def _set_24h(self):
         self._is_am_pm = False
-        self._digital_format_label.setText('24h')
+        self._update_digital_clock()
         self._rebuild_edit_menu()
         print('setting 24h')
 
     def _set_am_pm(self):
         self._is_am_pm = True
-        self._digital_format_label.setText('am/pm')
+        self._update_digital_clock()
         self._rebuild_edit_menu()
         print('setting am/pm')
 
     def _set_alarm_on(self):
         self._is_alarm_set = True
+        self._update_digital_clock()
         self._set_alarm_time(self._alarm_time)
         self._rebuild_edit_menu()
         print('turning alarm on')
 
     def _set_alarm_off(self):
         self._is_alarm_set = False
+        self._update_digital_clock()
         self._analog_alarm_widget.setText('--:--')
-        self._digital_alarm_widget.setText('--:--')
         self._rebuild_edit_menu()
         print('turning alarm off')
 
     def _set_alarm_time(self, time: QTime):
         self._alarm_time = time
+        self._update_digital_clock()
         set_time = QDateTime(QDate.currentDate(), self._alarm_time, self._timezone)
         self._analog_alarm_widget.setText('alarm time: ' + set_time.toString("hh:mm"))
-        self._digital_alarm_widget.setText('alarm time: ' + set_time.toString("hh:mm"))
         print('setting alarm time ' + set_time.toString("hh:mm"))
 
     def _set_timezone(self, timezone: QTimeZone):
         self._timezone = timezone
+        self._update_digital_clock()
+        self._update_analog_clock()
         self._timezone_label.setText(
             '<b>{0} ({1}</b>)'.format(self._timezone.displayName(QTimeZone.TimeType.GenericTime,
                                                                  QTimeZone.NameType.ShortName),
